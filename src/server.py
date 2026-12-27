@@ -1,3 +1,5 @@
+import os
+import shutil
 import subprocess
 import sys
 import logging
@@ -19,31 +21,32 @@ def hermes_chat(query: str) -> str:
     Args:
         query: The question or instruction to send to Hermes.
     """
+    executable = shutil.which(os.environ.get("HERMES_CLI") or "hermes")
+    if not executable:
+        return "Error: Hermes CLI not found. Configure HERMES_CLI or PATH."
     try:
-        # Full path to hermes as identified earlier
-        hermes_path = '/home/stephen/.local/bin/hermes'
-        
-        logger.info(f"Running Hermes query: {query}")
-        
-        # Run hermes chat and capture output
-        # Using -q to skip the interactive prompt and just get the answer
+        timeout = int(os.environ.get("HERMES_TIMEOUT_SECONDS", "120"))
+        if not 1 <= timeout <= 3600:
+            raise ValueError
+    except ValueError:
+        return "Error: HERMES_TIMEOUT_SECONDS must be an integer from 1 to 3600."
+
+    try:
         result = subprocess.run(
-            [hermes_path, 'chat', '-q', query],
-            capture_output=True,
-            text=True,
-            check=True
+            [executable, "chat", "-q", query],
+            capture_output=True, text=True, check=True, timeout=timeout,
+            stdin=subprocess.DEVNULL,
         )
         return result.stdout.strip()
-    except subprocess.CalledProcessError as e:
-        error_msg = e.stderr or e.stdout or str(e)
-        logger.error(f"Hermes execution failed: {error_msg}")
-        return f"Error executing Hermes: {error_msg}"
-    except FileNotFoundError:
-        logger.error(f"Hermes CLI not found at {hermes_path}")
-        return f"Error: Hermes CLI not found at {hermes_path}"
-    except Exception as e:
-        logger.error(f"Unexpected error: {str(e)}")
-        return f"Unexpected error: {str(e)}"
+    except subprocess.TimeoutExpired:
+        logger.warning("Hermes timed out after %d seconds", timeout)
+        return "Error: Hermes timed out."
+    except subprocess.CalledProcessError as exc:
+        logger.error("Hermes exited with status %d", exc.returncode)
+    except (OSError, ValueError) as exc:
+        logger.error("Hermes CLI failure (%s)", type(exc).__name__)
+    return "Error: Hermes CLI execution failed."
+
 
 if __name__ == "__main__":
     # Check if we should run as SSE from command line args

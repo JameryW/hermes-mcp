@@ -37,7 +37,7 @@ This project uses `uv` for lightning-fast Python dependency management.
 
 ## ⚙️ Configuration
 
-The server currently expects the Hermes CLI to be installed at `/home/user/.local/bin/hermes`. 
+Install `hermes` on PATH or set `HERMES_CLI` to its executable path. Set `HERMES_TIMEOUT_SECONDS` to an integer from 1 to 3600. The default is 120 seconds.
 
 ### Claude Desktop Configuration
 
